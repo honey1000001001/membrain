@@ -252,6 +252,16 @@ def load_settings(
 
     Priority: environment variables > profile yaml > default yaml
     """
+    # Load .env file if present (for development convenience)
+    try:
+        from dotenv import load_dotenv
+        project_root = Path(__file__).parent.parent.parent
+        env_file = project_root / ".env"
+        if env_file.exists():
+            load_dotenv(env_file, override=False)
+    except ImportError:
+        pass
+
     if config_dir is None:
         config_dir = Path(__file__).parent.parent.parent / "config"
     else:
@@ -292,8 +302,8 @@ def _env_overrides() -> dict[str, Any]:
         "NEO4J_USER": ("storage", "neo4j", "user"),
         "NEO4J_PASSWORD": ("storage", "neo4j", "password"),
         "LLM_PROVIDER": ("llm", "provider"),
-        "LLM_BASE_URL": ("llm", "ollama", "base_url"),
-        "LLM_MODEL": ("llm", "ollama", "model"),
+        "LLM_BASE_URL": ("llm", "openai_compatible", "base_url"),
+        "LLM_MODEL": ("llm", "openai_compatible", "model"),
         "LLM_API_KEY": ("llm", "openai_compatible", "api_key"),
         "MEMBRAIN_MASTER_KEY": ("app", "master_key"),
         "MEMBRAIN_API_KEY": ("app", "api_key"),

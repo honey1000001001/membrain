@@ -96,6 +96,9 @@ class MemoryListResponse(BaseModel):
 class CreateMemoryResponse(BaseModel):
     """POST /api/v1/memories — 201"""
     memory_id: UUID
+    summary: str = ""
+    salience: float = 0.5
+    emotion: dict[str, Any] = Field(default_factory=dict)
     message: str = "Memory created successfully"
 
 

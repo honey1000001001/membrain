@@ -15,9 +15,9 @@ llm:
     n_gpu_layers: 0  # 0 = pure CPU
 
   openai_compatible:
-    base_url: "https://api.example.com/v1"
+    base_url: "https://token-plan-cn.xiaomimimo.com/v1"
     api_key: "${LLM_API_KEY}"
-    model: "qwen2.5-7b-instruct"
+    model: "mimo-v2.5"
 
 embedding:
   text:
