@@ -1,0 +1,28 @@
+# MemBrain GPU-accelerated configuration
+# Use this when NVIDIA GPU is available
+
+llm:
+  provider: "ollama"
+  ollama:
+    base_url: "http://localhost:11434"
+    model: "qwen2.5:14b"
+    timeout: 15
+
+embedding:
+  text:
+    provider: "local"
+    model: "BAAI/bge-m3"
+    device: "cuda"
+    dimension: 1024
+
+  image:
+    provider: "local"
+    model: "google/siglip-so400m-patch14-384"
+    device: "cuda"
+    dimension: 768
+
+  audio:
+    provider: "local"
+    model: "laion/larger_clap_music_and_speech"
+    device: "cuda"
+    dimension: 512

@@ -1,0 +1,117 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "membrain"
+version = "0.1.0"
+description = "Associative Memory Engine for AI Agents — 联想记忆引擎"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [
+    {name = "lele0120", email = "2491559581@qq.com"},
+]
+keywords = ["ai", "memory", "agent", "brain", "associative"]
+
+dependencies = [
+    # Web framework
+    "fastapi>=0.100.0",
+    "uvicorn[standard]>=0.22.0",
+    "python-multipart>=0.0.6",
+
+    # Task queue
+    "celery[redis]>=5.3.0",
+
+    # Databases
+    "sqlalchemy[asyncio]>=2.0.0",
+    "alembic>=1.13.0",
+    "asyncpg>=0.29.0",
+    "redis[hiredis]>=5.0.0",
+    "qdrant-client>=1.8.0",
+    "neo4j>=5.15.0",
+
+    # Config
+    "pydantic-settings>=2.0.0",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0.0",
+
+    # AI/ML
+    "sentence-transformers>=2.2.0",
+    "onnxruntime>=1.16.0",
+    "transformers>=4.36.0",
+    "pillow>=10.0.0",
+    "httpx>=0.25.0",
+
+    # Security
+    "cryptography>=41.0.0",
+    "pyjwt>=2.8.0",
+
+    # Utils
+    "pydantic>=2.5.0",
+    "python-dateutil>=2.8.0",
+    "structlog>=23.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=4.1.0",
+    "pytest-mock>=3.12.0",
+    "httpx",
+    "ruff>=0.1.0",
+    "mypy>=1.7.0",
+    "pre-commit>=3.5.0",
+]
+
+cli = [
+    "typer>=0.9.0",
+    "rich>=13.0.0",
+    "prompt-toolkit>=3.0.0",
+]
+
+gpu = [
+    "onnxruntime-gpu>=1.16.0",
+    "faster-whisper>=0.10.0",
+]
+
+all = [
+    "membrain[dev,cli,gpu]",
+]
+
+[project.scripts]
+membrain = "membrain.cli.main:app"
+
+[project.urls]
+Homepage = "https://github.com/honey1000001001/membrain"
+Repository = "https://github.com/honey1000001001/membrain"
+Documentation = "https://github.com/honey1000001001/membrain/tree/main/docs"
+Issues = "https://github.com/honey1000001001/membrain/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/membrain"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = [
+    "unit: Unit tests (no external deps)",
+    "integration: Integration tests (require running services)",
+    "performance: Performance/benchmark tests",
+    "cli: CLI tests",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_configs = true

@@ -1,0 +1,92 @@
+# MemBrain Default Configuration
+# LLM and Embedding settings
+
+llm:
+  provider: "ollama"  # ollama | llamacpp | openai_compatible | vllm
+
+  ollama:
+    base_url: "http://localhost:11434"
+    model: "qwen2.5:7b"
+    timeout: 30
+
+  llamacpp:
+    model_path: "/models/qwen2.5-7b-instruct-q4_k_m.gguf"
+    n_ctx: 8192
+    n_gpu_layers: 0  # 0 = pure CPU
+
+  openai_compatible:
+    base_url: "https://api.example.com/v1"
+    api_key: "${LLM_API_KEY}"
+    model: "qwen2.5-7b-instruct"
+
+embedding:
+  text:
+    provider: "local"  # local | api
+    model: "BAAI/bge-m3"
+    device: "cpu"       # cpu | cuda | mps
+    dimension: 1024
+
+  image:
+    provider: "local"
+    model: "google/siglip-so400m-patch14-384"
+    device: "cpu"
+    dimension: 768
+
+  audio:
+    provider: "local"
+    model: "laion/larger_clap_music_and_speech"
+    device: "cpu"
+    dimension: 512
+
+retrieval:
+  default_top_k: 5
+  max_top_k: 50
+  spreading_max_depth: 3
+  spreading_decay_rate: 0.6
+  spreading_activation_threshold: 0.1
+
+  weights:
+    semantic: 0.25
+    cue: 0.25
+    emotion: 0.20
+    salience: 0.15
+    recency: 0.10
+    access: 0.05
+
+association:
+  temporal_window_minutes: 60
+  semantic_similarity_threshold: 0.7
+  max_semantic_links: 10
+  discovery_similarity_threshold: 0.65
+  discovery_confidence_threshold: 0.6
+  discovery_max_pairs: 1000
+
+consolidation:
+  schedule_hour: 2  # 02:00 daily
+  promotion_threshold: 5  # access count
+  long_term_threshold: 0.8  # consolidation_level
+  archive_candidate_days: 90
+  archive_access_threshold: 2
+
+decay:
+  schedule_hour: 3  # 03:00 daily
+  base_half_life_days: 365
+  high_emotion_multiplier: 3.0
+  high_salience_multiplier: 2.0
+  consolidated_multiplier: 2.0
+  frequent_access_multiplier: 1.5
+  low_priority_threshold: 0.3
+  archive_threshold: 0.05
+
+archive:
+  schedule_day: 0  # Sunday (0=Sunday)
+  schedule_hour: 4  # 04:00
+
+security:
+  encryption_algorithm: "AES-256-GCM"
+
+fusion:
+  weights:
+    text: 0.5
+    visual: 0.3
+    audio: 0.2

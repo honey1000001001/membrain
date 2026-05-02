@@ -1,0 +1,28 @@
+# MemBrain CPU-optimized configuration
+# Use this when running without GPU
+
+llm:
+  provider: "ollama"
+  ollama:
+    base_url: "http://localhost:11434"
+    model: "qwen2.5:7b"
+    timeout: 60  # longer timeout for CPU
+
+embedding:
+  text:
+    provider: "local"
+    model: "BAAI/bge-m3"
+    device: "cpu"
+    dimension: 1024
+
+  image:
+    provider: "local"
+    model: "google/siglip-so400m-patch14-384"
+    device: "cpu"
+    dimension: 768
+
+  audio:
+    provider: "local"
+    model: "laion/larger_clap_music_and_speech"
+    device: "cpu"
+    dimension: 512
