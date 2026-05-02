@@ -161,6 +161,33 @@ class AssociationListResponse(BaseModel):
     pagination: PaginationMeta
 
 
+class GraphNodeResponse(BaseModel):
+    """A node in the memory graph."""
+    memory_id: UUID
+    summary: str = ""
+    salience: float = 0.0
+    emotion_primary: str = "neutral"
+    depth: int = 0
+
+
+class GraphEdgeResponse(BaseModel):
+    """An edge in the memory graph."""
+    source_memory_id: UUID
+    target_memory_id: UUID
+    association_type: str
+    strength: float = 0.5
+    description: str | None = None
+
+
+class GraphNeighborhoodResponse(BaseModel):
+    """Graph neighborhood around a memory."""
+    center_memory_id: UUID
+    nodes: list[GraphNodeResponse] = Field(default_factory=list)
+    edges: list[GraphEdgeResponse] = Field(default_factory=list)
+
+
+
+
 # ──────────────────────────────────────────────
 # Admin responses
 # ──────────────────────────────────────────────

@@ -222,6 +222,7 @@ def _register_routers(app: FastAPI) -> None:
     from membrain.api.v1.retrieval import router as retrieval_router
     from membrain.api.v1.admin import router as admin_router
     from membrain.api.v1.associations import router as associations_router
+    from membrain.api.v1.associations import graph_router
 
     prefix = "/api/v1"
 
@@ -230,6 +231,7 @@ def _register_routers(app: FastAPI) -> None:
     app.include_router(retrieval_router, prefix=f"{prefix}/memories")
     app.include_router(admin_router, prefix=prefix)
     app.include_router(associations_router, prefix=prefix)
+    app.include_router(graph_router, prefix=prefix)
 
 
 # ──────────────────────────────────────────────
