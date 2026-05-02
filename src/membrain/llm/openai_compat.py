@@ -1,18 +1,23 @@
 """
 MemBrain — OpenAI Compatible LLM Adapter
 
-Works with any OpenAI-compatible API (vLLM, LMStudio, Together.ai, etc.)
+Works with any OpenAI-compatible API (vLLM, LMStudio, MiMo, Together.ai, etc.)
+Handles reasoning models (MiMo) that return reasoning_content alongside content.
 """
 
 from __future__ import annotations
 
 import json
+import re
 
 import httpx
+import structlog
 from pydantic import BaseModel, ValidationError
 
 from ..config import OpenAICompatibleConfig
 from .base import LLMAdapter
+
+logger = structlog.get_logger()
 
 
 class OpenAICompatibleAdapter(LLMAdapter):
@@ -22,8 +27,9 @@ class OpenAICompatibleAdapter(LLMAdapter):
         self._base_url = config.base_url.rstrip("/")
         self._model = config.model
         self._api_key = config.api_key
+        self._timeout = 120  # reasoning models need more time
         self._client = httpx.AsyncClient(
-            timeout=60,
+            timeout=self._timeout,
             headers={
                 "Authorization": f"Bearer {self._api_key}",
                 "Content-Type": "application/json",
@@ -35,7 +41,7 @@ class OpenAICompatibleAdapter(LLMAdapter):
         prompt: str,
         system_prompt: str = "",
         temperature: float = 0.3,
-        max_tokens: int = 2048,
+        max_tokens: int = 8192,
         response_format: str | None = None,
     ) -> str:
         messages = []
@@ -49,13 +55,27 @@ class OpenAICompatibleAdapter(LLMAdapter):
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        # Note: some models (MiMo reasoning) don't support response_format.
+        # We rely on prompt instructions + post-processing for JSON extraction.
         if response_format == "json":
             payload["response_format"] = {"type": "json_object"}
 
         resp = await self._client.post(f"{self._base_url}/chat/completions", json=payload)
         resp.raise_for_status()
         data = resp.json()
-        return data["choices"][0]["message"]["content"]
+
+        msg = data["choices"][0]["message"]
+        content = msg.get("content") or ""
+
+        # Some reasoning models (MiMo, o1) put the actual answer in content
+        # and reasoning in reasoning_content. If content is empty, try reasoning_content.
+        if not content.strip() and msg.get("reasoning_content"):
+            logger.warning("model_returned_empty_content", model=self._model)
+            # Extract any JSON from reasoning as fallback
+            reasoning = msg["reasoning_content"]
+            content = self._extract_json_from_text(reasoning) or reasoning
+
+        return content
 
     async def generate_structured(
         self,
@@ -66,20 +86,57 @@ class OpenAICompatibleAdapter(LLMAdapter):
         max_retries: int = 2,
     ) -> BaseModel:
         last_error: Exception | None = None
-        for _ in range(max_retries + 1):
+        for attempt in range(max_retries + 1):
             raw = await self.generate(
                 prompt=prompt,
                 system_prompt=system_prompt,
                 temperature=temperature,
-                response_format="json",
+                max_tokens=8192,
             )
+            # Try to extract JSON from the response
+            json_str = self._extract_json(raw)
+            if json_str is None:
+                logger.warning("no_json_found", attempt=attempt, raw_preview=raw[:200])
+                last_error = ValueError(f"No JSON found in response: {raw[:200]}")
+                continue
+
             try:
-                data = json.loads(raw)
+                data = json.loads(json_str)
                 return schema.model_validate(data)
             except (json.JSONDecodeError, ValidationError) as e:
+                logger.warning("structured_parse_failed", attempt=attempt, error=str(e))
                 last_error = e
                 continue
         raise last_error or ValueError("Failed to generate structured output")
+
+    @staticmethod
+    def _extract_json(text: str) -> str | None:
+        """Extract JSON object or array from text (may contain markdown, reasoning, etc.)."""
+        # Try direct parse first
+        stripped = text.strip()
+        if stripped.startswith("{") or stripped.startswith("["):
+            return stripped
+
+        # Try extracting from markdown code blocks
+        code_block = re.search(r"```(?:json)?\s*\n?(\{.*?\})\s*\n?```", text, re.DOTALL)
+        if code_block:
+            return code_block.group(1)
+
+        # Try finding first { ... } or [ ... ]
+        brace_match = re.search(r"\{.*\}", text, re.DOTALL)
+        if brace_match:
+            return brace_match.group(0)
+
+        bracket_match = re.search(r"\[.*\]", text, re.DOTALL)
+        if bracket_match:
+            return bracket_match.group(0)
+
+        return None
+
+    @staticmethod
+    def _extract_json_from_text(text: str) -> str | None:
+        """Try to find a final answer JSON in reasoning text."""
+        return OpenAICompatibleAdapter._extract_json(text)
 
     async def health_check(self) -> bool:
         try:

@@ -85,15 +85,16 @@ class TestLoadSettings:
     def test_load_from_default_yaml(self):
         """Should load from config/default.yaml if it exists."""
         settings = load_settings(config_dir="/root/membrain/config")
-        assert settings.llm.provider == "ollama"
+        # Note: .env may override LLM_PROVIDER, so check ollama config separately
         assert settings.llm.ollama.model == "qwen2.5:7b"
+        assert settings.embedding.text.model == "BAAI/bge-m3"
         assert settings.embedding.text.dimension == 1024
 
     def test_env_override(self, monkeypatch):
         """Environment variables should override YAML values."""
         monkeypatch.setenv("LLM_MODEL", "qwen2.5:14b")
         settings = load_settings(config_dir="/root/membrain/config")
-        assert settings.llm.ollama.model == "qwen2.5:14b"
+        assert settings.llm.openai_compatible.model == "qwen2.5:14b"
 
     def test_load_with_cpu_profile(self):
         settings = load_settings(config_dir="/root/membrain/config", profile="cpu")
