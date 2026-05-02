@@ -177,6 +177,55 @@ class MetadataStore(ABC):
         ...
 
     @abstractmethod
+    async def update_association(
+        self, association_id: str, updates: dict[str, Any]
+    ) -> None:
+        """Update an association record."""
+        ...
+
+    @abstractmethod
+    async def search_by_cues(
+        self,
+        topics: list[str] | None = None,
+        emotion_tags: list[str] | None = None,
+        entities: list[str] | None = None,
+        user_id: str = "default",
+        top_k: int = 10,
+    ) -> list[dict[str, Any]]:
+        """Search memories by cue attributes (topics, emotion_tags, entities).
+
+        Used by CueChannel for cue-based retrieval.
+        """
+        ...
+
+    @abstractmethod
+    async def search_by_emotion(
+        self,
+        valence: float | None = None,
+        arousal: float | None = None,
+        user_id: str = "default",
+        top_k: int = 10,
+    ) -> list[dict[str, Any]]:
+        """Search memories by emotion valence/arousal similarity.
+
+        Used by EmotionChannel for emotion-based retrieval.
+        """
+        ...
+
+    @abstractmethod
+    async def get_co_retrieval_counts(
+        self,
+        user_id: str = "default",
+        min_count: int = 3,
+    ) -> list[tuple[str, str, int]]:
+        """Get memory pairs co-retrieved together, with their co-retrieval count.
+
+        Returns list of (memory_id_a, memory_id_b, co_count) for pairs
+        that appeared in the same query at least min_count times.
+        """
+        ...
+
+    @abstractmethod
     async def health_check(self) -> bool:
         ...
 

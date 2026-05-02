@@ -25,6 +25,7 @@ from sqlalchemy import (
     and_,
     create_engine,
     func,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
@@ -425,6 +426,141 @@ class PostgresMetadataStore(MetadataStore):
         except Exception as e:
             logger.error("PostgreSQL health check failed: %s", e)
             return False
+
+    # ── Association Update ─────────────────────
+
+    async def update_association(
+        self, association_id: str, updates: dict[str, Any]
+    ) -> None:
+        """Update an association record."""
+        async with await self._get_session() as session:
+            row = await session.get(AssociationRow, UUID(association_id))
+            if row is None:
+                raise ValueError(f"Association {association_id} not found")
+
+            for key, value in updates.items():
+                if hasattr(row, key):
+                    setattr(row, key, value)
+
+            await session.commit()
+            logger.debug("Updated association %s — fields: %s", association_id, list(updates.keys()))
+
+    # ── Cue-based Search ───────────────────────
+
+    async def search_by_cues(
+        self,
+        topics: list[str] | None = None,
+        emotion_tags: list[str] | None = None,
+        entities: list[str] | None = None,
+        user_id: str = "default",
+        top_k: int = 10,
+    ) -> list[dict[str, Any]]:
+        """Search memories by cue attributes using JSONB array overlap.
+
+        Used by CueChannel for cue-based retrieval.
+        """
+        async with await self._get_session() as session:
+            query = session.query(MemoryRow).filter(
+                MemoryRow.user_id == user_id
+            )
+
+            if topics:
+                query = query.filter(MemoryRow.topics.overlap(topics))
+            if emotion_tags:
+                query = query.filter(MemoryRow.emotion_tags.overlap(emotion_tags))
+            if entities:
+                query = query.filter(MemoryRow.entities.overlap(entities))
+
+            query = query.order_by(MemoryRow.salience.desc()).limit(top_k)
+
+            result = await session.execute(query)
+            rows = result.scalars().all()
+            return [self._row_to_dict(row) for row in rows]
+
+    # ── Emotion-based Search ───────────────────
+
+    async def search_by_emotion(
+        self,
+        valence: float | None = None,
+        arousal: float | None = None,
+        user_id: str = "default",
+        top_k: int = 10,
+    ) -> list[dict[str, Any]]:
+        """Search memories by emotion valence/arousal similarity.
+
+        Returns memories ordered by emotional distance (closest first).
+        Used by EmotionChannel for emotion-based retrieval.
+        """
+        async with await self._get_session() as session:
+            # Compute Euclidean distance in valence-arousal space
+            query = session.query(MemoryRow).filter(
+                MemoryRow.user_id == user_id
+            )
+
+            if valence is not None and arousal is not None:
+                # Order by distance in emotion space
+                distance_expr = (
+                    func.pow(MemoryRow.emotion_valence - valence, 2)
+                    + func.pow(MemoryRow.emotion_arousal - arousal, 2)
+                )
+                query = query.order_by(distance_expr).limit(top_k)
+            elif valence is not None:
+                query = query.order_by(
+                    func.abs(MemoryRow.emotion_valence - valence)
+                ).limit(top_k)
+            elif arousal is not None:
+                query = query.order_by(
+                    func.abs(MemoryRow.emotion_arousal - arousal)
+                ).limit(top_k)
+            else:
+                query = query.order_by(MemoryRow.salience.desc()).limit(top_k)
+
+            result = await session.execute(query)
+            rows = result.scalars().all()
+            return [self._row_to_dict(row) for row in rows]
+
+    # ── Co-retrieval Counts ────────────────────
+
+    async def get_co_retrieval_counts(
+        self,
+        user_id: str = "default",
+        min_count: int = 3,
+    ) -> list[tuple[str, str, int]]:
+        """Get memory pairs co-retrieved together, with co-retrieval count.
+
+        Finds pairs of memories that appeared in the same retrieval query
+        at least min_count times.
+        """
+        async with await self._get_session() as session:
+            # Self-join retrieval_logs on query_id to find co-retrieved pairs
+            r1 = RetrievalLogRow.__table__.alias("r1")
+            r2 = RetrievalLogRow.__table__.alias("r2")
+
+            stmt = (
+                select(
+                    r1.c.memory_id,
+                    r2.c.memory_id,
+                    func.count().label("co_count"),
+                )
+                .join(
+                    r2,
+                    (r1.c.query_id == r2.c.query_id)
+                    & (r1.c.user_id == r2.c.user_id)
+                    & (r1.c.memory_id < r2.c.memory_id),  # avoid duplicates
+                )
+                .where(r1.c.user_id == user_id)
+                .group_by(r1.c.memory_id, r2.c.memory_id)
+                .having(func.count() >= min_count)
+                .order_by(func.count().desc())
+            )
+
+            result = await session.execute(stmt)
+            rows = result.all()
+
+            return [
+                (str(row[0]), str(row[1]), row[2])
+                for row in rows
+            ]
 
     # ── Helpers ────────────────────────────────
 
