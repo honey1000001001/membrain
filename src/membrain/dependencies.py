@@ -14,6 +14,9 @@ from typing import AsyncGenerator
 from fastapi import Depends, HTTPException
 
 from .config import Settings, load_settings
+from .security.auth import APIKeyAuth
+from .security.encryption import MemoryEncryption
+from .security.privacy import PrivacyManager
 from .llm.base import EmbeddingAdapter, LLMAdapter
 from .llm.factory import create_embedding_adapter, create_llm_adapter
 from .storage.archive_store_impl import SQLiteArchiveStore
@@ -57,6 +60,11 @@ _archive_store: SQLiteArchiveStore | None = None
 # LLM singletons
 _llm_adapter: LLMAdapter | None = None
 _embedding_adapter: EmbeddingAdapter | None = None
+
+# Security singletons
+_encryption: MemoryEncryption | None = None
+_auth: APIKeyAuth | None = None
+_privacy_manager: PrivacyManager | None = None
 
 
 # ──────────────────────────────────────────────
@@ -159,6 +167,32 @@ async def get_embedding_adapter() -> EmbeddingAdapter:
     return _embedding_adapter
 
 
+def get_encryption() -> MemoryEncryption:
+    """Dependency: Memory encryption (lazy singleton from master_key)."""
+    global _encryption
+    if _encryption is None:
+        settings = get_settings()
+        _encryption = MemoryEncryption(settings.app.master_key)
+    return _encryption
+
+
+def get_auth() -> APIKeyAuth:
+    """Dependency: API key authentication (lazy singleton from api_key)."""
+    global _auth
+    if _auth is None:
+        settings = get_settings()
+        _auth = APIKeyAuth(settings.app.api_key)
+    return _auth
+
+
+def get_privacy_manager() -> PrivacyManager:
+    """Dependency: Privacy manager."""
+    global _privacy_manager
+    if _privacy_manager is None:
+        _privacy_manager = PrivacyManager()
+    return _privacy_manager
+
+
 # ──────────────────────────────────────────────
 # Typed dependency aliases (used by route functions)
 # ──────────────────────────────────────────────
@@ -171,6 +205,9 @@ GraphStoreDep = Annotated[GraphStore, Depends(get_graph_store)]
 KVCacheDep = Annotated[KeyValueCache, Depends(get_cache)]
 LLMAdapterDep = Annotated[LLMAdapter, Depends(get_llm_adapter)]
 EmbeddingAdapterDep = Annotated[EmbeddingAdapter, Depends(get_embedding_adapter)]
+EncryptionDep = Annotated[MemoryEncryption, Depends(get_encryption)]
+AuthDep = Annotated[APIKeyAuth, Depends(get_auth)]
+PrivacyManagerDep = Annotated[PrivacyManager, Depends(get_privacy_manager)]
 
 
 # ──────────────────────────────────────────────
