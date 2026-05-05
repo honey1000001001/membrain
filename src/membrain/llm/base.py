@@ -42,6 +42,26 @@ class LLMAdapter(ABC):
     async def health_check(self) -> bool:
         """Check if the LLM backend is reachable and responsive."""
         ...
+    async def generate_multimodal(
+        self,
+        messages: list[dict],
+        temperature: float = 0.3,
+        max_tokens: int = 4096,
+    ) -> str:
+        """Generate a completion from multimodal messages.
+
+        Messages can contain multimodal content blocks:
+        - image_url: {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,..."}}
+        - input_audio: {"type": "input_audio", "input_audio": {"data": "data:audio/mp3;base64,..."}}
+        - video_url: {"type": "video_url", "video_url": {"url": "..."}, "fps": 2}
+
+        Default implementation raises NotImplementedError.
+        Subclasses that support multimodal inputs should override this.
+        """
+        raise NotImplementedError(
+            f"{self.__class__.__name__} does not support generate_multimodal"
+        )
+
 
 
 class EmbeddingAdapter(ABC):

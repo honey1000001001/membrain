@@ -7,7 +7,10 @@ Handles reasoning models (MiMo) that return reasoning_content alongside content.
 
 from __future__ import annotations
 
+import base64
 import json
+import mimetypes
+from pathlib import Path
 import re
 
 import httpx
@@ -108,6 +111,149 @@ class OpenAICompatibleAdapter(LLMAdapter):
                 last_error = e
                 continue
         raise last_error or ValueError("Failed to generate structured output")
+
+    async def generate_multimodal(
+        self,
+        messages: list[dict],
+        temperature: float = 0.3,
+        max_tokens: int = 4096,
+    ) -> str:
+        """Generate a completion from multimodal messages.
+
+        Messages should already contain properly formatted content blocks
+        (image_url, input_audio, video_url). Use the helper methods
+        _prepare_image_content, _prepare_audio_content, _prepare_video_content
+        to construct these blocks from files.
+        """
+        payload: dict = {
+            "model": self._model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+
+        logger.debug(
+            "generate_multimodal request",
+            model=self._model,
+            num_messages=len(messages),
+        )
+
+        resp = await self._client.post(
+            f"{self._base_url}/chat/completions", json=payload
+        )
+        resp.raise_for_status()
+        data = resp.json()
+
+        msg = data["choices"][0]["message"]
+        content = msg.get("content") or ""
+
+        # MiMo reasoning models may put the answer in reasoning_content
+        if not content.strip() and msg.get("reasoning_content"):
+            logger.warning(
+                "model_returned_empty_content_multimodal", model=self._model
+            )
+            reasoning = msg["reasoning_content"]
+            content = self._extract_json_from_text(reasoning) or reasoning
+
+        logger.debug(
+            "generate_multimodal response",
+            content_length=len(content),
+        )
+        return content
+
+    def _prepare_image_content(self, image_path_or_bytes: str | bytes) -> dict:
+        """Read an image file and return a base64-encoded image_url content block.
+
+        Parameters
+        ----------
+        image_path_or_bytes : str | bytes
+            Either a file path string or raw image bytes.
+
+        Returns
+        -------
+        dict
+            OpenAI-compatible image_url content block:
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,..."}}
+        """
+        if isinstance(image_path_or_bytes, bytes):
+            raw = image_path_or_bytes
+            mime = "image/jpeg"  # default assumption for raw bytes
+        else:
+            path = Path(image_path_or_bytes)
+            raw = path.read_bytes()
+            mime = mimetypes.guess_type(str(path))[0] or "image/jpeg"
+
+        b64 = base64.b64encode(raw).decode("ascii")
+        data_url = f"data:{mime};base64,{b64}"
+
+        return {
+            "type": "image_url",
+            "image_url": {"url": data_url},
+        }
+
+    def _prepare_audio_content(self, audio_path_or_bytes: str | bytes) -> dict:
+        """Read an audio file and return a base64-encoded input_audio content block.
+
+        Parameters
+        ----------
+        audio_path_or_bytes : str | bytes
+            Either a file path string or raw audio bytes.
+
+        Returns
+        -------
+        dict
+            OpenAI-compatible input_audio content block:
+            {"type": "input_audio", "input_audio": {"data": "data:audio/mp3;base64,..."}}
+        """
+        if isinstance(audio_path_or_bytes, bytes):
+            raw = audio_path_or_bytes
+            mime = "audio/mpeg"  # default assumption for raw bytes
+        else:
+            path = Path(audio_path_or_bytes)
+            raw = path.read_bytes()
+            mime = mimetypes.guess_type(str(path))[0] or "audio/mpeg"
+
+        b64 = base64.b64encode(raw).decode("ascii")
+        data_url = f"data:{mime};base64,{b64}"
+
+        return {
+            "type": "input_audio",
+            "input_audio": {"data": data_url},
+        }
+
+    @staticmethod
+    def _prepare_video_content(video_path_or_url: str) -> dict:
+        """Return a video_url content block.
+
+        If the input is a URL (http/https), it is passed directly.
+        If it is a local file path, it is read and base64-encoded.
+
+        Parameters
+        ----------
+        video_path_or_url : str
+            Either a URL string or a local file path.
+
+        Returns
+        -------
+        dict
+            OpenAI-compatible video_url content block:
+            {"type": "video_url", "video_url": {"url": "..."}, "fps": 2, "media_resolution": "default"}
+        """
+        if video_path_or_url.startswith(("http://", "https://")):
+            url = video_path_or_url
+        else:
+            path = Path(video_path_or_url)
+            raw = path.read_bytes()
+            mime = mimetypes.guess_type(str(path))[0] or "video/mp4"
+            b64 = base64.b64encode(raw).decode("ascii")
+            url = f"data:{mime};base64,{b64}"
+
+        return {
+            "type": "video_url",
+            "video_url": {"url": url},
+            "fps": 2,
+            "media_resolution": "default",
+        }
 
     @staticmethod
     def _extract_json(text: str) -> str | None:

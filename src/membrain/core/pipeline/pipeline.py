@@ -18,13 +18,14 @@ Steps 2 & 3 run in parallel via asyncio.gather.
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import TYPE_CHECKING
 
 import structlog
 
 from membrain.core.pipeline.cue_extractor import extract_cues
 from membrain.core.pipeline.emotion import analyze_emotion
-from membrain.core.pipeline.encoder import encode_text, encode_image, encode_audio
+from membrain.core.pipeline.encoder import encode_text, encode_multimodal
 from membrain.core.pipeline.fusion import fuse_embeddings
 from membrain.core.pipeline.salience import compute_salience
 from membrain.llm.base import LLMAdapter, EmbeddingAdapter
@@ -36,6 +37,59 @@ if TYPE_CHECKING:
     pass
 
 logger = structlog.get_logger()
+
+
+def _detect_mime_type(file_path: str) -> str:
+    """Detect MIME type from file extension."""
+    ext = os.path.splitext(file_path)[1].lower()
+    mime_map = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".gif": "image/gif",
+        ".webp": "image/webp",
+        ".bmp": "image/bmp",
+        ".svg": "image/svg+xml",
+        ".mp3": "audio/mpeg",
+        ".wav": "audio/wav",
+        ".ogg": "audio/ogg",
+        ".flac": "audio/flac",
+        ".m4a": "audio/mp4",
+        ".aac": "audio/aac",
+        ".mp4": "video/mp4",
+        ".avi": "video/x-msvideo",
+        ".mov": "video/quicktime",
+        ".mkv": "video/x-matroska",
+        ".webm": "video/webm",
+    }
+    return mime_map.get(ext, "application/octet-stream")
+
+
+def _determine_modality(
+    image_paths: list[str],
+    audio_path: str | None,
+    video_path: str | None,
+    has_media: bool,
+) -> ModalityType:
+    """Determine the modality type based on what media is present."""
+    has_image = bool(image_paths)
+    has_audio = audio_path is not None
+    has_video = video_path is not None
+
+    modalities_present = sum([has_image, has_audio, has_video])
+
+    if modalities_present > 1:
+        return ModalityType.MULTIMODAL
+    elif has_image:
+        return ModalityType.IMAGE
+    elif has_audio:
+        return ModalityType.AUDIO
+    elif has_video:
+        return ModalityType.VIDEO
+    elif has_media:
+        return ModalityType.MULTIMODAL
+    else:
+        return ModalityType.TEXT
 
 
 class MemoryPipeline:
@@ -58,6 +112,12 @@ class MemoryPipeline:
         """
         Process raw text (+ optional media) into a MemoryRecord.
 
+        If media files are provided, uses the multimodal pipeline to:
+        - Describe/transcribe each media file via LLM
+        - Concatenate descriptions with original text
+        - Embed the enriched text as a unified vector
+        - Create MediaReference objects for each file
+
         Parameters
         ----------
         text : str
@@ -67,7 +127,7 @@ class MemoryPipeline:
         user_id : str
             The user this memory belongs to.
         llm : LLMAdapter
-            LLM adapter for cue extraction and emotion analysis.
+            LLM adapter for cue extraction, emotion analysis, and multimodal understanding.
         embedding : EmbeddingAdapter
             Embedding adapter for encoding text and media.
         media : list[MediaReference] | None
@@ -85,21 +145,55 @@ class MemoryPipeline:
             source_type=source_type.value,
             text_length=len(text),
             has_media=has_media,
+            num_media=len(media) if media else 0,
         )
 
-        # ── Step 1: Encode text ──────────────────────────────────
-        text_embedding = await encode_text(text, embedding)
+        # ── Classify media files ───────────────────────────────
+        image_paths: list[str] = []
+        audio_path: str | None = None
+        video_path: str | None = None
+        media_references: list[MediaReference] = []
+
+        if media:
+            for ref in media:
+                if ref.file_type.startswith("image/"):
+                    image_paths.append(ref.file_path)
+                elif ref.file_type.startswith("audio/") and audio_path is None:
+                    audio_path = ref.file_path
+                elif ref.file_type.startswith("video/") and video_path is None:
+                    video_path = ref.file_path
+                media_references.append(ref)
+
+        has_multimodal = bool(image_paths or audio_path or video_path)
+
+        # ── Step 1: Encode text + media ────────────────────────
+        if has_multimodal:
+            # Use the full multimodal pipeline: describe/transcribe media,
+            # concatenate with text, then encode the enriched text
+            enriched_text, text_embedding = await encode_multimodal(
+                text=text,
+                image_paths=image_paths if image_paths else None,
+                audio_path=audio_path,
+                video_path=video_path,
+                llm_adapter=llm,
+                embedding_adapter=embedding,
+            )
+
+            # Update media references with descriptions from the enriched text
+            # The enriched_text already contains all descriptions
+            content_text = enriched_text
+        else:
+            text_embedding = await encode_text(text, embedding)
+            content_text = text
 
         # ── Steps 2+3: Extract cues & analyze emotion (parallel) ──
+        # Use original text for cue extraction (descriptions are supplementary)
         cues, emotion = await asyncio.gather(
             extract_cues(text, llm),
             analyze_emotion(text, [], llm),
         )
 
         # After cues are extracted, re-analyze emotion with emotion tags
-        # (the first pass generates tags; second pass uses them as hints)
-        # But to avoid an extra LLM call, we use the tags from cues
-        # to refine emotion if tags were found.
         if cues.emotion_tags:
             logger.debug(
                 "Re-running emotion analysis with extracted tags",
@@ -107,7 +201,7 @@ class MemoryPipeline:
             )
             emotion = await analyze_emotion(text, cues.emotion_tags, llm)
 
-        # ── Step 4: Compute salience ──────────────────────────────
+        # ── Step 4: Compute salience ──────────────────────────
         salience = compute_salience(
             emotion=emotion,
             cues=cues,
@@ -115,49 +209,38 @@ class MemoryPipeline:
             has_media=has_media,
         )
 
-        # ── Step 5: Fuse embeddings ───────────────────────────────
-        embedding_dict: dict[str, list[float]] = {"text": text_embedding}
+        # ── Step 5: Fuse embeddings ───────────────────────────
+        # In API-based multimodal mode, the text embedding already contains
+        # all modal information (from enriched_text). Use multimodal_enriched
+        # fusion mode to give it weight=1.0.
+        if has_multimodal:
+            embedding_dict: dict[str, list[float]] = {"text": text_embedding}
+            fused = fuse_embeddings(embedding_dict, mode="multimodal_enriched")
+        else:
+            embedding_dict = {"text": text_embedding}
+            fused = fuse_embeddings(embedding_dict)
 
-        # Encode media if present
-        visual_embedding: list[float] | None = None
-        audio_embedding: list[float] | None = None
-
-        if media:
-            for ref in media:
-                if ref.file_type.startswith("image/") and visual_embedding is None:
-                    visual_embedding = await encode_image(ref.file_path, embedding)
-                    embedding_dict["visual"] = visual_embedding
-                elif ref.file_type.startswith("audio/") and audio_embedding is None:
-                    audio_embedding = await encode_audio(ref.file_path, embedding)
-                    embedding_dict["audio"] = audio_embedding
-
-        fused = fuse_embeddings(embedding_dict)
-
-        # ── Step 6: Assemble MemoryRecord ─────────────────────────
+        # ── Step 6: Assemble MemoryRecord ─────────────────────
         embedding_set = EmbeddingSet(
             text=text_embedding if text_embedding else None,
-            visual=visual_embedding,
-            audio=audio_embedding,
+            visual=None,  # In API mode, visual info is in text embedding
+            audio=None,   # In API mode, audio info is in text embedding
             fused=fused,
         )
 
         # Determine modality type
-        modality = ModalityType.TEXT
-        if visual_embedding and audio_embedding:
-            modality = ModalityType.MULTIMODAL
-        elif visual_embedding:
-            modality = ModalityType.IMAGE
-        elif audio_embedding:
-            modality = ModalityType.AUDIO
-        elif has_media:
-            modality = ModalityType.MULTIMODAL
+        modality = _determine_modality(image_paths, audio_path, video_path, has_media)
+
+        # Create MediaReference objects for any media files that weren't
+        # already in the provided list (from file paths)
+        all_media_refs = list(media_references)
 
         record = MemoryRecord(
             user_id=user_id,
             source_type=source_type,
             modality_type=modality,
-            content_text=text,
-            content_media=media or [],
+            content_text=content_text,
+            content_media=all_media_refs,
             embeddings=embedding_set,
             cues=cues,
             emotion=emotion,
@@ -171,6 +254,7 @@ class MemoryPipeline:
             salience=round(salience, 3),
             modality=modality.value,
             topics=cues.topics[:3] if cues.topics else [],
+            content_text_length=len(content_text),
         )
 
         return record

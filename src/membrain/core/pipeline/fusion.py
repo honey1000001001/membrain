@@ -4,6 +4,9 @@ MemBrain — Embedding Fusion Module
 Fuses multi-modal embeddings (text, visual, audio) into a single vector
 via weighted average with L2 normalization. Graceful degradation when
 some modalities are absent.
+
+Supports an API-based 'multimodal_enriched' mode where the text embedding
+already contains concatenated descriptions from all modalities.
 """
 
 from __future__ import annotations
@@ -14,11 +17,16 @@ import structlog
 
 logger = structlog.get_logger()
 
-# Default fusion weights (matches config.py FusionWeights)
+# Default fusion weights
 DEFAULT_WEIGHTS: dict[str, float] = {
     "text": 0.5,
     "visual": 0.3,
     "audio": 0.2,
+}
+
+# Weights for API-based multimodal enriched mode (single unified embedding)
+MULTIMODAL_ENRICHED_WEIGHTS: dict[str, float] = {
+    "text": 1.0,
 }
 
 
@@ -40,6 +48,7 @@ def _is_valid_embedding(vec: list[float] | None) -> bool:
 def fuse_embeddings(
     embeddings: dict[str, list[float]],
     weights: dict[str, float] | None = None,
+    mode: str = "standard",
 ) -> list[float]:
     """
     Fuse multi-modal embeddings into a single vector via weighted average + L2 norm.
@@ -50,7 +59,14 @@ def fuse_embeddings(
         Mapping of modality name to embedding vector.
         Keys are typically: "text", "visual", "audio".
     weights : dict[str, float] | None
-        Per-modality fusion weights. Defaults to text=0.5, visual=0.3, audio=0.2.
+        Per-modality fusion weights. Defaults depend on mode.
+    mode : str
+        Fusion mode:
+        - "standard": Traditional weighted average across modalities
+          (default weights: text=0.5, visual=0.3, audio=0.2)
+        - "multimodal_enriched": Text embedding already contains descriptions
+          from all modalities (from API-based describe/transcribe pipeline).
+          Uses weight text=1.0, ignoring visual/audio weights.
 
     Returns
     -------
@@ -63,8 +79,18 @@ def fuse_embeddings(
     - If all embeddings are missing/zero, returns an empty list.
     - Weights are re-normalized among available modalities.
     """
-    if weights is None:
-        weights = DEFAULT_WEIGHTS
+    if mode == "multimodal_enriched":
+        # In enriched mode, the text embedding already contains all modal info.
+        # We use only the text embedding with weight 1.0.
+        if weights is None:
+            weights = MULTIMODAL_ENRICHED_WEIGHTS
+        logger.debug(
+            "Using multimodal_enriched fusion mode",
+            available_keys=list(embeddings.keys()),
+        )
+    else:
+        if weights is None:
+            weights = DEFAULT_WEIGHTS
 
     # Filter to only valid (non-zero, non-None) embeddings
     available: dict[str, list[float]] = {}
@@ -113,6 +139,7 @@ def fuse_embeddings(
         modalities=list(available.keys()),
         weights={k: round(v / total_weight, 3) for k, v in avail_weights.items()},
         dim=target_dim,
+        mode=mode,
     )
 
     return fused

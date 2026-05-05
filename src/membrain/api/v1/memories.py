@@ -1,10 +1,13 @@
 """
 MemBrain — Memory CRUD Endpoints
 
-POST   /api/v1/memories          — Create a new memory
-GET    /api/v1/memories/{id}     — Get a single memory
-GET    /api/v1/memories          — List memories (paginated)
-PATCH  /api/v1/memories/{id}     — Update a memory
+POST   /api/v1/memories                — Create a new memory
+GET    /api/v1/memories/{id}           — Get a single memory
+GET    /api/v1/memories                — List memories (paginated)
+PATCH  /api/v1/memories/{id}           — Update a memory
+DELETE /api/v1/memories/{id}/forget    — Forget (delete) a memory
+DELETE /api/v1/memories/forget-by-criteria — Forget memories by criteria
+GET    /api/v1/users/{user_id}/export  — Export user data
 """
 
 from __future__ import annotations
@@ -32,7 +35,11 @@ from membrain.dependencies import (
     LLMAdapterDep,
     MetadataStoreDep,
     VectorStoreDep,
+    get_auth,
+    get_privacy_manager,
 )
+from membrain.security.auth import APIKeyAuth
+from membrain.security.privacy import PrivacyManager
 from membrain.models.enums import SourceType
 from membrain.models.memory import MemoryRecord
 
@@ -299,6 +306,139 @@ async def update_memory(
         memory=_record_to_response(updated_record),
         message="Memory updated successfully",
     )
+
+
+# ──────────────────────────────────────────────
+# DELETE /api/v1/memories/{memory_id}/forget — Forget a memory
+# ──────────────────────────────────────────────
+
+@router.delete("/{memory_id}/forget")
+async def forget_memory(
+    memory_id: UUID,
+    user_id: str = Query(default="default", description="User ID"),
+    metadata_store: MetadataStoreDep = None,
+    vector_store: VectorStoreDep = None,
+    graph_store: GraphStoreDep = None,
+    privacy_manager: PrivacyManager = Depends(get_privacy_manager),
+) -> dict[str, Any]:
+    """Permanently forget (delete) a memory and all associated data.
+
+    Deletes from PostgreSQL, Qdrant, Neo4j, and media files.
+    Writes an audit log entry.
+    """
+    logger.info("forget_memory_endpoint", memory_id=str(memory_id), user_id=user_id)
+
+    if metadata_store is None:
+        raise HTTPException(status_code=503, detail="Metadata store not available")
+
+    try:
+        result = await privacy_manager.forget_memory(
+            memory_id=str(memory_id),
+            user_id=user_id,
+            metadata_store=metadata_store,
+            vector_store=vector_store,
+            graph_store=graph_store,
+        )
+    except Exception as exc:
+        logger.error("forget_memory_failed", memory_id=str(memory_id), error=str(exc))
+        raise HTTPException(status_code=500, detail=f"Failed to forget memory: {exc}")
+
+    return result
+
+
+# ──────────────────────────────────────────────
+# DELETE /api/v1/memories/forget-by-criteria — Forget memories by criteria
+# ──────────────────────────────────────────────
+
+@router.delete("/forget-by-criteria")
+async def forget_by_criteria(
+    user_id: str = Query(..., description="User ID"),
+    before_date: str | None = Query(default=None, description="ISO date: forget memories created before this"),
+    topics: str | None = Query(default=None, description="Comma-separated topics to match"),
+    max_salience: float | None = Query(default=None, description="Max salience threshold"),
+    metadata_store: MetadataStoreDep = None,
+    vector_store: VectorStoreDep = None,
+    graph_store: GraphStoreDep = None,
+    privacy_manager: PrivacyManager = Depends(get_privacy_manager),
+) -> dict[str, Any]:
+    """Delete memories matching the given criteria.
+
+    At least one filter criterion must be provided.
+    """
+    logger.info("forget_by_criteria_endpoint", user_id=user_id)
+
+    if metadata_store is None:
+        raise HTTPException(status_code=503, detail="Metadata store not available")
+
+    # Build criteria dict
+    criteria: dict[str, Any] = {}
+    if before_date is not None:
+        criteria["before_date"] = before_date
+    if topics is not None:
+        criteria["topics"] = [t.strip() for t in topics.split(",") if t.strip()]
+    if max_salience is not None:
+        criteria["max_salience"] = max_salience
+
+    if not criteria:
+        raise HTTPException(
+            status_code=400,
+            detail="At least one filter criterion must be provided (before_date, topics, max_salience)",
+        )
+
+    try:
+        forgotten_count = await privacy_manager.forget_by_criteria(
+            criteria=criteria,
+            user_id=user_id,
+            metadata_store=metadata_store,
+            vector_store=vector_store,
+            graph_store=graph_store,
+        )
+    except Exception as exc:
+        logger.error("forget_by_criteria_failed", user_id=user_id, error=str(exc))
+        raise HTTPException(status_code=500, detail=f"Failed to forget memories: {exc}")
+
+    return {
+        "user_id": user_id,
+        "forgotten_count": forgotten_count,
+        "criteria": criteria,
+    }
+
+
+# ──────────────────────────────────────────────
+# GET /api/v1/users/{user_id}/export — Export user data
+# ──────────────────────────────────────────────
+
+# Note: this route is under /api/v1/users/ but the router is mounted on /memories.
+# We register it on the same router with a full path prefix approach.
+# However, since the router is mounted at /api/v1/memories, we add a separate
+# route for the export endpoint. The main.py mounting handles the prefix.
+# For clean URL design, we'll add this as a separate router usage below.
+
+@router.get("/export/{user_id}")
+async def export_user_data(
+    user_id: str,
+    metadata_store: MetadataStoreDep = None,
+    privacy_manager: PrivacyManager = Depends(get_privacy_manager),
+) -> dict[str, Any]:
+    """Export all memory data for a user (GDPR data portability).
+
+    Returns a JSON-serializable dict with all memory data for the given user.
+    """
+    logger.info("export_user_data_endpoint", user_id=user_id)
+
+    if metadata_store is None:
+        raise HTTPException(status_code=503, detail="Metadata store not available")
+
+    try:
+        export_data = await privacy_manager.export_user_data(
+            user_id=user_id,
+            metadata_store=metadata_store,
+        )
+    except Exception as exc:
+        logger.error("export_user_data_failed", user_id=user_id, error=str(exc))
+        raise HTTPException(status_code=500, detail=f"Failed to export user data: {exc}")
+
+    return export_data
 
 
 # ──────────────────────────────────────────────
