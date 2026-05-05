@@ -128,7 +128,7 @@ def create_app() -> FastAPI:
             "It provides multi-modal memory storage, retrieval, and association "
             "capabilities modeled after human memory processes."
         ),
-        version="0.1.0",
+        version="1.0.0",
         lifespan=lifespan,
         docs_url="/docs",
         redoc_url="/redoc",

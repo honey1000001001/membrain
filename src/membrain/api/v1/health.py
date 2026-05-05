@@ -107,6 +107,6 @@ async def health_check(request: Request) -> HealthResponse:
 
     return HealthResponse(
         status=overall,
-        version="0.1.0",
+        version="1.0.0",
         components=components,
     )

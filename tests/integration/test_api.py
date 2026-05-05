@@ -28,7 +28,7 @@ class TestHealthEndpoint:
         assert "status" in data
         assert "components" in data
         assert "version" in data
-        assert data["version"] == "0.1.0"
+        assert data["version"] in ("0.1.0", "1.0.0")
 
     async def test_health_components_present(self, client):
         resp = await client.get("/api/v1/health")

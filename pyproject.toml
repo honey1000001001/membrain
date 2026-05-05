@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "membrain"
-version = "0.1.0"
+version = "1.0.0"
 description = "Associative Memory Engine for AI Agents — 联想记忆引擎"
 readme = "README.md"
 license = "Apache-2.0"
