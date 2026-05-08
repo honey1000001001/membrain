@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Test MiMo API key validity — simple text call."""
-import httpx, json
+import httpx, json, os
 
-API_KEY = "tp-cx0jsgjwpq3t414e6ij9urlexbtg903ffgtnc2gus9bi6slq"
+API_KEY = os.environ.get("LLM_API_KEY", "")
 BASE_URL = "https://token-plan-cn.xiaomimimo.com/v1"
 
 # Test 1: models endpoint

@@ -139,7 +139,7 @@ class PostgreSQLConfig(BaseModel):
     port: int = 5432
     db: str = "membrain"
     user: str = "membrain"
-    password: str = "membrain_dev_2026"
+    password: str = ""
 
     @property
     def url(self) -> str:
@@ -153,7 +153,7 @@ class PostgreSQLConfig(BaseModel):
 class RedisConfig(BaseModel):
     host: str = "localhost"
     port: int = 6379
-    password: str = "membrain_redis_dev"
+    password: str = ""
 
     @property
     def url(self) -> str:
@@ -178,7 +178,7 @@ class QdrantConfig(BaseModel):
 class Neo4jConfig(BaseModel):
     uri: str = "bolt://localhost:7687"
     user: str = "neo4j"
-    password: str = "membrain_neo4j_dev"
+    password: str = ""
 
 
 class StorageConfig(BaseModel):

@@ -60,7 +60,7 @@ def _get_api_config() -> tuple[str, str, str]:
     )
     api_key = os.environ.get(
         "MEMBRAIN_LLM_API_KEY",
-        "tp-cxlkijklzi0kpz4386dw6dlrnjjoqvncp7cxzxvtvnfzniq3",
+        "",
     )
     model = os.environ.get("MEMBRAIN_LLM_MODEL", "mimo-v2.5")
     return base_url, api_key, model

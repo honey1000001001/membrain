@@ -26,7 +26,7 @@ def _get_broker_url() -> str:
         return settings.storage.redis.celery_url
     except Exception:
         logger.warning("Failed to load config for Celery broker, using localhost fallback")
-        return "redis://:membrain_redis_dev@localhost:6379/1"
+        return "redis://localhost:6379/1"  # password configured via .env
 
 
 def _load_schedule_config() -> dict:

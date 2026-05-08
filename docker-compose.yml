@@ -55,7 +55,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-membrain}
       POSTGRES_USER: ${POSTGRES_USER:-membrain}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-membrain_dev_2026}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     ports:
@@ -69,14 +69,14 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --requirepass ${REDIS_PASSWORD:-membrain_redis_dev}
+    command: redis-server --requirepass ${REDIS_PASSWORD:-change-me}
     volumes:
       - ./data/redis:/data
     ports:
       - "6379:6379"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-membrain_redis_dev}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-change-me}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -93,7 +93,7 @@ services:
   neo4j:
     image: neo4j:5.15-community
     environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-membrain_neo4j_dev}
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-change-me}
       NEO4J_PLUGINS: '[]'
       NEO4J_server_memory_heap_initial__size: "256m"
       NEO4J_server_memory_heap_max__size: "512m"

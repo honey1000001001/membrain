@@ -8,7 +8,7 @@ async def main():
     import httpx
 
     base_url = "https://token-plan-cn.xiaomimimo.com/v1"
-    api_key = "tp-cx0jsgjwpq3t414e6ij9urlexbtg903ffgtnc2gus9bi6slq"
+    api_key = os.environ.get("LLM_API_KEY", "")
     model = "mimo-v2.5"
 
     client = httpx.AsyncClient(timeout=120, headers={

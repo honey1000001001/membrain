@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Verify new MiMo API key — text + multimodal."""
-import httpx, base64, struct, zlib, json
+import httpx, base64, struct, zlib, json, os
 
-API_KEY = "tp-cxlkijklzi0kpz4386dw6dlrnjjoqvncp7cxzxvtvnfzniq3"
+API_KEY = os.environ.get("LLM_API_KEY", "")
 BASE_URL = "https://token-plan-cn.xiaomimimo.com/v1"
 
 def make_tiny_png():
