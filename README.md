@@ -1,174 +1,469 @@
-# MemBrain
+<p align="center">
+  <img src="docs/images/banner.png" width="600px" alt="MemBrain — Associative Memory Engine for AI Agents">
+</p>
 
-> **Associative Memory Engine for AI Agents**
-> 为 AI Agent 构建类人脑的长期记忆系统
+<h1 align="center">MemBrain</h1>
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+<p align="center">
+  <strong>为 AI Agent 构建类人脑的关联记忆系统</strong><br>
+  <em>Associative Memory Engine for AI Agents</em>
+</p>
+
+<p align="center">
+  <a href="https://github.com/honey1000001001/membrain/blob/main/LICENSE">
+    <img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License">
+  </a>
+  <a href="https://www.python.org/downloads/">
+    <img src="https://img.shields.io/badge/python-3.11+-blue.svg" alt="Python 3.11+">
+  </a>
+  <a href="https://github.com/honey1000001001/membrain">
+    <img src="https://img.shields.io/github/stars/honey1000001001/membrain?style=social" alt="GitHub Stars">
+  </a>
+  <a href="https://github.com/honey1000001001/membrain/actions">
+    <img src="https://github.com/honey1000001001/membrain/actions/workflows/ci.yml/badge.svg" alt="CI">
+  </a>
+</p>
+
+<p align="center">
+  <a href="#-quick-start">Quick Start</a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-architecture">Architecture</a> ·
+  <a href="docs/api_reference.md">API Docs</a> ·
+  <a href="docs/deployment.md">Deployment</a>
+</p>
 
 ---
 
-## 为什么需要 MemBrain？
+## 🧠 What is MemBrain?
 
-当前 AI Agent 的记忆系统存在根本性缺陷：
+Current AI agents lose context the moment a conversation ends. They can't recall that you prefer dark mode, that your dog's name is Luna, or that you were stressed about a job interview last week.
 
-| 缺陷 | 说明 |
-|------|------|
-| **无关联性** | 记忆之间相互孤立，无法通过一个线索联想到相关记忆 |
-| **无遗忘机制** | 记忆无限堆积，重要记忆和琐碎信息同等对待 |
-| **单模态** | 仅支持文本，无法处理图片、音频、视频 |
-| **无情绪感知** | 无法区分情感深刻的记忆和日常琐事 |
-| **厂商绑定** | 深度依赖特定 LLM 厂商 API |
-
-MemBrain 从人脑记忆机制中获取灵感，将海马体特征绑定、杏仁核情绪编码、睡眠巩固、遗忘曲线等生物学机制工程化。
-
-## 核心特性
-
-- **关联记忆** — 多维线索实现跨记忆的联想检索（"闻到咖啡味 → 想起咖啡馆的对话"）
-- **三通道检索** — 语义 + 线索 + 情绪，并行检索 + 激活扩散 + 融合排序
-- **多模态** — 支持文本、图片、音频、视频的记忆编码与跨模态检索
-- **情绪感知** — 情绪强烈的记忆优先编码、衰减更慢
-- **遗忘机制** — 模拟人脑遗忘曲线，自动衰减不重要的记忆
-- **厂商无关** — LLM 后端可配置，支持本地模型或任意 API 服务
-- **边缘友好** — 可在消费级硬件上运行，不强制依赖 GPU
-
-## 快速开始
-
-### Docker Compose 一键部署
-
-```bash
-cp .env.example .env
-# 编辑 .env 设置 LLM 和数据库密码
-
-docker compose up -d
-curl http://localhost:8000/api/v1/health
-```
-
-### 使用 Python SDK
+**MemBrain changes that.** It's a standalone memory microservice that gives AI agents a human-like long-term memory system — complete with associative recall, emotional encoding, forgetting curves, and multimodal understanding.
 
 ```python
 from membrain_sdk import MemBrainClient
 
 client = MemBrainClient("http://localhost:8000")
 
-# 存储记忆
-await client.remember(text="今天下雨了，一个人在咖啡馆想起大学时光")
+# Store a memory
+await client.remember(text="I adopted a golden retriever named Luna today. She loves belly rubs.")
 
-# 检索记忆
-memories = await client.recall(query="看到一张下雨的照片", top_k=3)
-for mem in memories:
-    print(f"[{mem.final_score:.2f}] {mem.memory.summary}")
-
-# 联想检索
-chain = await client.associate("咖啡味道")
+# Later... recall with a vague cue
+memories = await client.recall(query="your pet")
+# → "I adopted a golden retriever named Luna today. She loves belly rubs."
 ```
 
-### 使用 CLI
+> **One line of code.** MemBrain handles the rest: cue extraction, emotion analysis, embedding, association, consolidation, and forgetting — all automatically.
+
+---
+
+## ✨ Features
+
+| Feature | Description |
+|---------|-------------|
+| **🔗 Associative Recall** | "Smell coffee → remember that café conversation" — memories connect through multi-dimensional cues |
+| **🔍 3-Channel Retrieval** | Semantic + cue-based + emotional search, fused with spreading activation |
+| **🎭 Emotion-Aware** | Emotional memories get priority encoding and slower decay |
+| **🧠 Consolidation** | Memories strengthen through repeated access, like sleep consolidation in the brain |
+| **🗑️ Forgetting** | Ebbinghaus forgetting curve — unimportant memories naturally fade |
+| **🖼️ Multimodal** | Images, audio, video — describe and recall across modalities via LLM API |
+| **🔒 Encrypted** | AES-256-GCM transparent encryption, API key auth, full privacy controls |
+| **🔌 LLM Agnostic** | Swap between Ollama, OpenAI, MiMo, or any compatible API |
+| **🖥️ CLI + SDK** | Python SDK (async + sync), Typer CLI with Rich output |
+
+---
+
+## 🚀 Quick Start
+
+### Option 1: One-Line Install
 
 ```bash
-pip install membrain[cli]
+curl -fsSL https://raw.githubusercontent.com/honey1000001001/membrain/main/scripts/install.sh | bash
+```
 
-membrain service up
+### Option 2: Docker Compose
+
+```bash
+git clone https://github.com/honey1000001001/membrain.git
+cd membrain
+cp .env.example .env
+# Edit .env — set LLM_API_KEY at minimum
+docker compose up -d
+
+# Verify
+curl http://localhost:8000/api/v1/health
+```
+
+### Option 3: Manual Setup
+
+```bash
+git clone https://github.com/honey1000001001/membrain.git
+cd membrain
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[cli,dev]"
+cp .env.example .env  # Edit .env
+make up               # Start infra (Docker)
+make test             # Run tests
+```
+
+---
+
+## 💡 Usage
+
+### Python SDK
+
+```python
+from membrain_sdk import MemBrainClient
+import asyncio
+
+async def main():
+    client = MemBrainClient("http://localhost:8000")
+
+    # Store memories
+    await client.remember(text="今天下雨了，在咖啡馆想起大学时光", source_type="conversation")
+    await client.remember(text="我最喜欢拿铁咖啡，不加糖")
+
+    # Semantic search
+    results = await client.recall(query="下雨天的回忆", top_k=5)
+    for r in results:
+        print(f"[{r['final_score']:.2f}] {r['memory']['summary']}")
+
+    # Associative recall — "smell coffee" triggers café memories
+    chain = await client.associate(trigger="咖啡味道", max_depth=3)
+    for node in chain:
+        print(f"  {'  ' * node['depth']}→ [{node['activation']:.2f}] {node['summary']}")
+
+    # Forget
+    await client.forget(memory_id="...")
+
+    # Export all your data
+    data = await client.export(user_id="default")
+
+asyncio.run(main())
+```
+
+### CLI
+
+```bash
+# Service management
+membrain service health
+membrain service status
+
+# Memory operations
 membrain memory add "今天下雨了，在咖啡馆想起大学时光"
-membrain memory search "下雨天"
+membrain memory search "下雨天" --top-k 5
 membrain memory associate "咖啡味道"
+membrain memory list --user default
+membrain memory get <memory_id>
+membrain memory forget <memory_id> --yes
+membrain memory export default --output backup.json
+
+# System
+membrain brain stats
+membrain graph show <memory_id>
 ```
 
-## 架构
-
-```
-┌─────────────────────────────────────────────┐
-│  AI Agent / SDK / CLI / REST API             │
-└─────────────────────┬───────────────────────┘
-                      ▼
-┌─────────────────────────────────────────────┐
-│           FastAPI Gateway                    │
-│  Memory API / Retrieval API / WebSocket      │
-└─────────────────────┬───────────────────────┘
-                      ▼
-┌─────────────────────────────────────────────┐
-│              Core Services                   │
-│  Memory Pipeline / Retrieval Engine          │
-│  Association Manager / Background Workers    │
-│  LLM Abstraction Layer                       │
-└─────────────────────┬───────────────────────┘
-                      ▼
-┌─────────────────────────────────────────────┐
-│              Storage Layer                   │
-│  Qdrant / Neo4j / PostgreSQL / Redis /       │
-│  SQLite (archive) / Local Files              │
-└─────────────────────────────────────────────┘
-```
-
-## 技术栈
-
-| 组件 | 选型 |
-|------|------|
-| Web 框架 | FastAPI |
-| 任务队列 | Celery + Redis |
-| 向量数据库 | Qdrant |
-| 图数据库 | Neo4j Community |
-| 关系型数据库 | PostgreSQL |
-| 缓存 | Redis |
-| 文本 Embedding | BGE-M3 |
-| 图像 Embedding | SigLIP |
-| 音频 Embedding | CLAP |
-| LLM | Qwen2.5 (可配置) |
-| CLI | Typer + Rich |
-
-## 开发
+### REST API
 
 ```bash
-# 开发环境
-make dev
-source .venv/bin/activate
+# Write a memory
+curl -X POST http://localhost:8000/api/v1/memories \
+  -F "text=今天下雨了，在咖啡馆想起大学时光" \
+  -F "source_type=conversation"
 
-# 启动基础设施
-make up
+# Retrieve memories
+curl -X POST http://localhost:8000/api/v1/memories/retrieve \
+  -H "Content-Type: application/json" \
+  -d '{"text": "看到一张下雨的照片", "top_k": 3}'
 
-# 运行测试
-make test
-
-# 代码检查
-make lint
-make format
+# Associative recall
+curl -X POST http://localhost:8000/api/v1/memories/associate \
+  -H "Content-Type: application/json" \
+  -d '{"trigger": "咖啡味道", "max_depth": 3}'
 ```
 
-## 项目结构
+Full API docs: **http://localhost:8000/docs** (OpenAPI / Swagger UI)
+
+---
+
+## 🏗️ Architecture
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                      External Callers                             │
+│  AI Agent ─── Python SDK ─── REST API ─── CLI ─── Web UI        │
+└───────────────────────────┬──────────────────────────────────────┘
+                            ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                    FastAPI Gateway                                │
+│  Memory API / Retrieval API / Admin API / WebSocket              │
+└───────────────────────────┬──────────────────────────────────────┘
+                            ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                      Core Services                                │
+│                                                                  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │              Memory Pipeline                              │   │
+│  │  Modality Encoder → Cue Extractor → Emotion Analyzer     │   │
+│  │  → Salience Scorer → Association Builder                  │   │
+│  └──────────────────────────────────────────────────────────┘   │
+│                                                                  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │              Retrieval Engine                             │   │
+│  │  Semantic + Cue + Emotion → Spreading Activation          │   │
+│  │  → Fusion Ranker                                          │   │
+│  └──────────────────────────────────────────────────────────┘   │
+│                                                                  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │              Background Workers (Celery)                  │   │
+│  │  Consolidation / Decay / Archive / Association Discovery  │   │
+│  └──────────────────────────────────────────────────────────┘   │
+│                                                                  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │              LLM Abstraction Layer                        │   │
+│  │  Ollama / OpenAI Compatible / MiMo / Custom               │   │
+│  └──────────────────────────────────────────────────────────┘   │
+└───────────────────────────┬──────────────────────────────────────┘
+                            ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                      Storage Layer                                │
+│  Qdrant (vectors) │ Neo4j (graph) │ PostgreSQL (metadata)        │
+│  Redis (cache)    │ SQLite (archive) │ Local Files (media)       │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+**Design Philosophy:** Every memory system component maps to a biological mechanism:
+
+| Brain Mechanism | MemBrain Component |
+|---|---|
+| Hippocampal feature binding | Multi-modal encoding + multi-dimensional cue extraction |
+| Pattern completion | 3-channel retrieval + spreading activation |
+| Amygdala emotional modulation | Emotion Analyzer + Salience Scorer |
+| Sleep consolidation | Consolidation Engine (Celery background worker) |
+| Forgetting curve | Decay Engine with emotion/salience-adjusted half-life |
+| Synaptic strengthening | Association strength auto-reinforcement |
+
+---
+
+## 🧪 How It Works
+
+### Memory Write Flow
+
+```
+Agent calls POST /memories
+    │
+    ▼
+[1] Input preprocessing (text / image / audio / video)
+    │
+    ▼
+[2] LLM: Memory value judgment — is this worth remembering?
+    │
+    ▼
+[3] Multi-modal encoding (BGE-M3 / SigLIP / CLAP)
+    │
+    ▼
+[4] LLM: Cue extraction (topics, entities, scene, sensory, emotion)
+    │
+    ▼
+[5] LLM: Emotion analysis (primary, valence, arousal, intensity)
+    │
+    ▼
+[6] Rule engine: Salience scoring
+    │
+    ▼
+[7] Write to Qdrant + Neo4j + PostgreSQL + Redis
+    │
+    ▼
+[8] Build associations (temporal + semantic + entity)
+    │
+    ▼
+[9] Return: memory_id + metadata
+```
+
+### Memory Retrieval Flow
+
+```
+Agent calls POST /memories/retrieve
+    │
+    ▼
+[1] Encode query → extract query cues → analyze query emotion
+    │
+    ▼
+[2] Three parallel channels:
+    ├── Semantic:  Qdrant vector similarity → Top-10
+    ├── Cue:       PostgreSQL topic/entity/scene overlap → Top-10
+    └── Emotion:   Valence/arousal proximity → Top-5
+    │
+    ▼
+[3] Spreading activation (Neo4j, max 3 hops, decay 0.6^depth)
+    │
+    ▼
+[4] Merge + dedup candidates
+    │
+    ▼
+[5] Fusion ranking: α·semantic + β·cue + γ·emotion
+                      + δ·salience + ε·recency + ζ·access
+    │
+    ▼
+[6] Return Top-K results with retrieval paths
+```
+
+---
+
+## 🔧 Configuration
+
+MemBrain is configured via `config/default.yaml` + environment variables.
+
+### Minimal `.env`
+
+```bash
+# LLM (required)
+LLM_PROVIDER=openai_compatible
+LLM_BASE_URL=https://your-api-endpoint/v1
+LLM_MODEL=mimo-v2.5
+LLM_API_KEY=your-api-key
+
+# Security (auto-generated by install script)
+MEMBRAIN_MASTER_KEY=change-me-in-production
+
+# Database (auto-generated for Docker, or set manually)
+POSTGRES_PASSWORD=change-me
+REDIS_PASSWORD=change-me
+NEO4J_PASSWORD=change-me
+```
+
+### LLM Providers
+
+| Provider | Config |
+|----------|--------|
+| **MiMo (Xiaomi)** | `provider: openai_compatible` + MiMo API key |
+| **Ollama (local)** | `provider: ollama` + `base_url: http://localhost:11434` |
+| **OpenAI** | `provider: openai_compatible` + OpenAI API key |
+| **Custom** | Any OpenAI-compatible endpoint |
+
+See [docs/deployment.md](docs/deployment.md) for full configuration reference.
+
+---
+
+## 📦 Project Structure
 
 ```
 membrain/
-├── src/membrain/          # 核心服务
-│   ├── api/               # API 路由
-│   ├── core/              # 核心业务逻辑
-│   │   ├── pipeline/      # 记忆管线
-│   │   ├── retrieval/     # 检索引擎
-│   │   ├── association/   # 关联管理
-│   │   └── consolidation/ # 巩固/遗忘/归档
-│   ├── llm/               # LLM 抽象层
-│   ├── storage/           # 存储抽象层
-│   ├── models/            # 数据模型
-│   ├── workers/           # Celery 后台任务
-│   ├── cli/               # CLI 工具
-│   ├── security/          # 安全模块
-│   └── utils/             # 工具函数
-├── sdk/                   # Python SDK
-├── admin/                 # 管理后台 (Web UI)
-├── tests/                 # 测试
-├── config/                # 配置文件
-├── migrations/            # 数据库迁移
-├── scripts/               # 工具脚本
-└── docs/                  # 文档
+├── src/membrain/              # Core service
+│   ├── api/v1/                # REST endpoints (15 endpoints)
+│   ├── core/
+│   │   ├── pipeline/          # Memory pipeline (encoder, cues, emotion, salience, fusion)
+│   │   ├── retrieval/         # Retrieval engine (semantic, cue, emotion, ranker)
+│   │   └── association/       # Association manager (builder, discovery, reinforcement)
+│   ├── llm/                   # LLM abstraction (Ollama, OpenAI, MiMo adapters)
+│   ├── storage/               # Storage layer (PostgreSQL, Qdrant, Neo4j, Redis, SQLite)
+│   ├── workers/               # Celery workers (consolidation, decay, archive)
+│   ├── security/              # Encryption, auth, privacy
+│   ├── cli/                   # CLI (Typer + Rich)
+│   └── models/                # Pydantic data models
+├── sdk/membrain_sdk/          # Python SDK
+├── config/                    # YAML configuration
+├── tests/                     # 285 tests
+├── docs/                      # Documentation
+├── docker-compose.yml         # One-click deployment
+└── scripts/install.sh         # One-line installer
 ```
 
-## 许可证
+---
 
-[Apache License 2.0](LICENSE)
+## 📊 API Overview
 
-## 致谢
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v1/health` | GET | Health check |
+| `/api/v1/memories` | POST | Store a memory |
+| `/api/v1/memories` | GET | List memories |
+| `/api/v1/memories/{id}` | GET | Get memory detail |
+| `/api/v1/memories/{id}` | PATCH | Update memory |
+| `/api/v1/memories/{id}/forget` | DELETE | Forget (permanently delete) |
+| `/api/v1/memories/forget-by-criteria` | DELETE | Batch forget |
+| `/api/v1/memories/retrieve` | POST | Multi-channel retrieval |
+| `/api/v1/memories/associate` | POST | Create association |
+| `/api/v1/memories/export/{user}` | GET | Export user data |
+| `/api/v1/associations` | GET | List associations |
+| `/api/v1/memories/{id}/graph` | GET | Graph neighborhood |
+| `/api/v1/stats` | GET | System statistics |
 
-MemBrain 的设计理念来源于人脑记忆系统的神经科学研究成果，特别是：
-- 海马体的记忆编码与巩固机制
-- 杏仁核的情绪调制效应
-- Ebbinghaus 遗忘曲线
-- 激活扩散理论 (Spreading Activation)
+Full reference: [docs/api_reference.md](docs/api_reference.md)
+
+---
+
+## 🛡️ Security
+
+- **AES-256-GCM** transparent encryption for memory content
+- **API Key** authentication (Bearer token)
+- **Privacy controls** — forget individual memories or batch by criteria
+- **Data export** — full JSON export of all user data
+- **Audit logging** — all data operations recorded
+
+See [SECURITY.md](SECURITY.md) for vulnerability reporting.
+
+---
+
+## 🧪 Testing
+
+```bash
+# Run all tests (285 tests)
+make test
+
+# Run unit tests only
+make test-unit
+
+# With coverage
+make test-cov
+```
+
+---
+
+## 🤝 Contributing
+
+We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for:
+
+- Development setup
+- Code style (Ruff)
+- Testing guidelines
+- PR process
+
+---
+
+## 📋 Roadmap
+
+- [x] Phase 1-3: Core memory + retrieval engine
+- [x] Phase 4-5: Association network + background workers
+- [x] Phase 6: Multimodal (image/audio/video via API)
+- [x] Phase 7: Security & privacy
+- [x] Phase 8: CLI + Python SDK
+- [ ] Web dashboard (Vue.js admin UI)
+- [ ] Multi-user / multi-tenant support
+- [ ] Graph database alternative (NetworkX for lightweight deployments)
+- [ ] Plugin system for custom cue extractors
+- [ ] LangChain / LlamaIndex integration
+
+---
+
+## 🙏 Acknowledgments
+
+MemBrain's design is inspired by neuroscience research on human memory:
+
+- **Hippocampal memory encoding** — binding multi-sensory features into unified memory traces
+- **Amygdala emotional modulation** — emotional events get priority encoding
+- **Ebbinghaus forgetting curve** — memories decay without reinforcement
+- **Spreading Activation Theory** — cue-based associative recall through memory networks
+- **Sleep consolidation** — strengthening important memories during downtime
+
+---
+
+## 📄 License
+
+[Apache License 2.0](LICENSE) — free for commercial and personal use.
+
+---
+
+<p align="center">
+  <strong>Built with 🧠 by <a href="https://github.com/honey1000001001">lele0120</a></strong>
+</p>
